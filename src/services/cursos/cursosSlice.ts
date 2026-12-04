@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSlice, isAnyOf, type PayloadAction } from '@reduxjs/toolkit'
 import { extraerMensajeError } from '../api/erroresApi'
 import { cursosService } from './cursosService'
 import type {
@@ -10,6 +10,7 @@ import type {
   Curso,
   CursoDetalle,
   DocenteCurso,
+  RolDocenteCurso,
 } from '../../types/api'
 
 interface EstadoCursos {
@@ -26,6 +27,10 @@ interface EstadoCursos {
   solicitudDocentes: string | null
   asignandoDocente: boolean
   errorAsignacionDocente: string | null
+  // Quitar / cambiar rol: docente (userId) de la fila que se está enviando y error de esa acción.
+  docenteEnEnvio: string | null
+  solicitudAccionDocente: string | null
+  errorAccionDocente: string | null
 }
 
 const estadoInicial: EstadoCursos = {
@@ -41,6 +46,9 @@ const estadoInicial: EstadoCursos = {
   solicitudDocentes: null,
   asignandoDocente: false,
   errorAsignacionDocente: null,
+  docenteEnEnvio: null,
+  solicitudAccionDocente: null,
+  errorAccionDocente: null,
 }
 
 export const listarCursos = createAsyncThunk<Curso[], number | undefined, { rejectValue: string }>(
@@ -123,6 +131,30 @@ export const asignarDocenteCurso = createAsyncThunk<
   }
 })
 
+export const quitarDocenteCurso = createAsyncThunk<
+  void,
+  { cursoId: number; docenteId: string },
+  { rejectValue: string }
+>('cursos/quitarDocente', async ({ cursoId, docenteId }, { rejectWithValue }) => {
+  try {
+    await cursosService.quitarDocente(cursoId, docenteId)
+  } catch (error) {
+    return rejectWithValue(extraerMensajeError(error, 'No se pudo quitar el docente del curso'))
+  }
+})
+
+export const cambiarRolDocenteCurso = createAsyncThunk<
+  DocenteCurso,
+  { cursoId: number; docenteId: string; rol: RolDocenteCurso },
+  { rejectValue: string }
+>('cursos/cambiarRolDocente', async ({ cursoId, docenteId, rol }, { rejectWithValue }) => {
+  try {
+    return await cursosService.cambiarRolDocente(cursoId, docenteId, rol)
+  } catch (error) {
+    return rejectWithValue(extraerMensajeError(error, 'No se pudo cambiar el rol del docente'))
+  }
+})
+
 export const inscribirAlumnoCurso = createAsyncThunk<
   void,
   { id: number; datos: CrearInscripcionCurso },
@@ -162,6 +194,9 @@ const cursosSlice = createSlice({
       state.errorDocentes = null
       state.solicitudDocentes = null
       state.errorAsignacionDocente = null
+      state.docenteEnEnvio = null
+      state.solicitudAccionDocente = null
+      state.errorAccionDocente = null
     },
   },
   extraReducers: (builder) => {
@@ -231,6 +266,47 @@ const cursosSlice = createSlice({
         state.asignandoDocente = false
         state.errorAsignacionDocente = action.payload ?? 'No se pudo asignar el docente al curso'
       })
+      // Quitar y cambiar rol: una fila a la vez. Si se cambió de curso mientras viajaba el pedido
+      // (limpiarDocentesCurso), la respuesta vieja no toca el estado del curso nuevo.
+      .addCase(quitarDocenteCurso.fulfilled, (state, action) => {
+        const { cursoId, docenteId } = action.meta.arg
+        if (state.docentesCursoId === cursoId) {
+          state.docentes = state.docentes.filter((docente) => docente.docenteId !== docenteId)
+        }
+      })
+      .addCase(cambiarRolDocenteCurso.fulfilled, (state, action) => {
+        const { cursoId, docenteId } = action.meta.arg
+        if (state.docentesCursoId !== cursoId) return
+        const docente = state.docentes.find((item) => item.docenteId === docenteId)
+        if (docente) docente.rol = action.payload?.rol ?? action.meta.arg.rol
+      })
+      .addMatcher(
+        isAnyOf(quitarDocenteCurso.pending, cambiarRolDocenteCurso.pending),
+        (state, action) => {
+          state.docenteEnEnvio = action.meta.arg.docenteId
+          state.solicitudAccionDocente = action.meta.requestId
+          state.errorAccionDocente = null
+        },
+      )
+      .addMatcher(
+        isAnyOf(quitarDocenteCurso.fulfilled, cambiarRolDocenteCurso.fulfilled),
+        (state, action) => {
+          if (state.solicitudAccionDocente !== action.meta.requestId) return
+          state.docenteEnEnvio = null
+          state.solicitudAccionDocente = null
+        },
+      )
+      .addMatcher(
+        isAnyOf(quitarDocenteCurso.rejected, cambiarRolDocenteCurso.rejected),
+        (state, action) => {
+          if (state.solicitudAccionDocente !== action.meta.requestId) return
+          state.docenteEnEnvio = null
+          state.solicitudAccionDocente = null
+          if (state.docentesCursoId === action.meta.arg.cursoId) {
+            state.errorAccionDocente = action.payload ?? 'No se pudo actualizar el docente del curso'
+          }
+        },
+      )
       .addMatcher(
         (action) =>
           [

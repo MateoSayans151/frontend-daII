@@ -1714,3 +1714,19 @@ button {
     gap: 12px;
     margin-top: 4px;
 }
+
+/* Docentes por curso: select de rol y botón Quitar en la misma celda. */
+.docente-curso-acciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.docente-curso-acciones select {
+  width: auto;
+  min-width: 120px;
+}
+.docente-curso-acciones .row-action {
+  gap: 4px;
+  grid-auto-flow: column;
+  white-space: nowrap;
+}

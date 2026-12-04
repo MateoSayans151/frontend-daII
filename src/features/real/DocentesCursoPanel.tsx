@@ -1,4 +1,4 @@
-import { ArrowsClockwise, UserPlus, WarningCircle } from '@phosphor-icons/react'
+import { ArrowsClockwise, Trash, UserPlus, WarningCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { AcademicSelect, type AcademicSelectOption } from '../../components/ui/AcademicSelect'
@@ -8,12 +8,14 @@ import { extraerMensajeError } from '../../services/api/erroresApi'
 import { catalogosService, type AsignaturaCatalogo } from '../../services/catalogos/catalogosService'
 import {
   asignarDocenteCurso,
+  cambiarRolDocenteCurso,
   limpiarDocentesCurso,
   listarCursos,
   listarDocentesCurso,
+  quitarDocenteCurso,
 } from '../../services/cursos/cursosSlice'
 import { listarPeriodos } from '../../services/periodos/periodosSlice'
-import type { Curso, RolDocenteCurso } from '../../types/api'
+import type { Curso, DocenteCurso, RolDocenteCurso } from '../../types/api'
 
 // Mismo patrón que valida el backend (CursoDto.USER_ID_CORE): userId UUID de CORE/Backoffice.
 const UUID_CORE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
@@ -58,8 +60,9 @@ function nombreAsignatura(curso: Curso, asignaturas: AsignaturaCatalogo[]) {
 }
 
 /**
- * Alta de docentes en un curso (POST /planificacion/cursos/{cursoId}/docentes). El backend no expone
- * cómo quitar un docente ni cambiarle el rol, así que esta pantalla sólo lista y asigna.
+ * Docentes de un curso: lista (GET), asigna (POST), cambia el rol (PUT) y quita (DELETE) sobre
+ * /planificacion/cursos/{cursoId}/docentes[/{docenteId}]. Las reglas (un solo titular, superposición
+ * horaria, cursos finalizados o cancelados) las valida el backend; acá sólo se muestra su `detail`.
  */
 export function DocentesCursoPanel({ onNotify }: { onNotify: (value: string) => void }) {
   const dispatch = useAppDispatch()
@@ -67,11 +70,14 @@ export function DocentesCursoPanel({ onNotify }: { onNotify: (value: string) => 
   const {
     items: cursos, cargando: cargandoCursos, error: errorCursos,
     docentes, docentesCursoId, cargandoDocentes, errorDocentes, asignandoDocente, errorAsignacionDocente,
+    docenteEnEnvio, errorAccionDocente,
   } = useAppSelector((state) => state.cursos)
   const [periodoId, setPeriodoId] = useState('')
   const [cursoId, setCursoId] = useState('')
   const [docenteId, setDocenteId] = useState('')
   const [rol, setRol] = useState<RolDocenteCurso>('TITULAR')
+  // Rol elegido en una fila mientras viaja el PUT; si falla se descarta y el select vuelve al rol guardado.
+  const [rolEnEnvio, setRolEnEnvio] = useState<{ docenteId: string; rol: RolDocenteCurso } | null>(null)
   const [asignaturas, setAsignaturas] = useState<AsignaturaCatalogo[]>([])
   const [cargandoAsignaturas, setCargandoAsignaturas] = useState(true)
   const [errorAsignaturas, setErrorAsignaturas] = useState('')
@@ -141,6 +147,29 @@ export function DocentesCursoPanel({ onNotify }: { onNotify: (value: string) => 
     }
   }
 
+  const cambiarRol = async (docente: DocenteCurso, nuevoRol: RolDocenteCurso) => {
+    if (!cursoSeleccionado || docenteEnEnvio || nuevoRol === docente.rol) return
+    const id = cursoSeleccionado.id
+    setRolEnEnvio({ docenteId: docente.docenteId, rol: nuevoRol })
+    const resultado = await dispatch(cambiarRolDocenteCurso({ cursoId: id, docenteId: docente.docenteId, rol: nuevoRol }))
+    setRolEnEnvio(null)
+    if (cambiarRolDocenteCurso.fulfilled.match(resultado)) {
+      onNotify(`El docente ${docente.docenteId} ahora es ${nombreRol(nuevoRol).toLocaleLowerCase()} en ${cursoSeleccionado.codigo}`)
+      dispatch(listarDocentesCurso(id))
+    }
+  }
+
+  const quitar = async (docente: DocenteCurso) => {
+    if (!cursoSeleccionado || docenteEnEnvio) return
+    const { id, codigo } = cursoSeleccionado
+    if (!window.confirm(`¿Quitar al docente ${docente.docenteId} del curso ${codigo}? Las notas ya cargadas no se pierden.`)) return
+    const resultado = await dispatch(quitarDocenteCurso({ cursoId: id, docenteId: docente.docenteId }))
+    if (quitarDocenteCurso.fulfilled.match(resultado)) {
+      onNotify(`Docente quitado del curso ${codigo}`)
+      dispatch(listarDocentesCurso(id))
+    }
+  }
+
   return <>
     <article className="panel">
       <p className="muted-copy">Elegí el período y el curso. Los docentes se identifican por su userId (UUID) de CORE/Backoffice.</p>
@@ -191,15 +220,42 @@ export function DocentesCursoPanel({ onNotify }: { onNotify: (value: string) => 
           <ArrowsClockwise size={14} aria-hidden="true" /> Actualizar
         </button>
       </div>
+      <p className="muted-copy">Cada curso puede tener un solo titular.</p>
       {errorDocentes && <ErrorMessage message={errorDocentes} />}
+      {errorAccionDocente && <ErrorMessage message={errorAccionDocente} />}
       {cargandoDocentes && docentesVisibles.length === 0 ? <SurfaceSkeleton label="docentes del curso" rows={2} /> : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Docente (userId)</th><th>Rol</th></tr></thead>
-            <tbody>{docentesVisibles.map((docente) => <tr key={docente.id}>
-              <td><code>{docente.docenteId}</code></td>
-              <td>{nombreRol(docente.rol)}</td>
-            </tr>)}</tbody>
+            <thead><tr><th>Docente (userId)</th><th>Rol</th><th>Acciones</th></tr></thead>
+            <tbody>{docentesVisibles.map((docente) => {
+              const enviando = docenteEnEnvio === docente.docenteId
+              const rolVisible = rolEnEnvio?.docenteId === docente.docenteId ? rolEnEnvio.rol : docente.rol
+              return <tr key={docente.id} aria-busy={enviando || undefined}>
+                <td><code>{docente.docenteId}</code></td>
+                <td>{nombreRol(docente.rol)}</td>
+                <td>
+                  <div className="docente-curso-acciones">
+                    <select
+                      value={rolVisible}
+                      onChange={(event) => void cambiarRol(docente, event.target.value as RolDocenteCurso)}
+                      disabled={Boolean(docenteEnEnvio)}
+                      aria-label={`Rol del docente ${docente.docenteId}`}
+                    >
+                      {roles.map((opcion) => <option key={opcion.value} value={opcion.value}>{opcion.label}</option>)}
+                    </select>
+                    <button
+                      className="row-action danger"
+                      type="button"
+                      onClick={() => void quitar(docente)}
+                      disabled={Boolean(docenteEnEnvio)}
+                      aria-label={`Quitar al docente ${docente.docenteId} del curso`}
+                    >
+                      <Trash size={16} aria-hidden="true" /> {enviando ? 'Enviando...' : 'Quitar'}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            })}</tbody>
           </table>
           {!cargandoDocentes && !errorDocentes && docentesVisibles.length === 0 && <EmptyState query="" />}
         </div>
