@@ -171,6 +171,7 @@ export interface Curso {
   horaFin: string | null
   diaSemana: string | null
   aulaId: number | null
+  inscriptosActivos: number
   sedeNombre: string
   aulaNombre: string | null
 }
@@ -198,15 +199,19 @@ export interface ActualizarHorarioCurso {
   horaFin: string
 }
 
+// Mismos valores que el enum RolDocenteCurso del backend.
+export type RolDocenteCurso = 'TITULAR' | 'ADJUNTO' | 'AUXILIAR'
+
+// GET /cursos/{cursoId}/docentes devuelve { id, docenteId, rol } (sin cursoId).
 export interface DocenteCurso {
   id: number
-  cursoId: number
+  cursoId?: number
   docenteId: string
-  rol: string
+  rol: RolDocenteCurso
 }
 export interface AsignarDocenteCurso {
   docenteId: string
-  rol: string
+  rol: RolDocenteCurso
 }
 
 export interface InscripcionCurso {

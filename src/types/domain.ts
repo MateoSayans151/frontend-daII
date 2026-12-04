@@ -8,6 +8,7 @@ export type Screen =
   | 'Correlatividades'
   | 'Sedes y aulas'
   | 'Cursos'
+  | 'Docentes por curso'
   | 'Asignaciones'
   | 'Agenda'
   | 'Períodos'

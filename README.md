@@ -42,6 +42,7 @@ npm.cmd run dev
 | Correlatividades | `/api/v1/academica/asignaturas/{id}/correlatividades`; devuelve condiciones agrupadas por tipo y cada materia correlativa con ID, código y nombre |
 | Sedes y aulas | Sólo lectura: `GET /api/v1/planificacion/sedes`, `GET /sedes/{id}/aulas` y `POST /sedes/sincronizar`. Muestra únicamente lo vinculado a Backoffice (`backofficeSiteId` / `backofficeLocationId`); los selectores de cursos y asignaciones ofrecen sólo sedes y aulas `ACTIVE`. |
 | Cursos | `/api/v1/planificacion/cursos`, horario, condiciones de regularidad y consultas `/cursos/{id}/docentes` y `/cursos/{id}/alumnos` |
+| Docentes por curso | `GET` y `POST /api/v1/planificacion/cursos/{id}/docentes` con `{docenteId, rol}`. El `docenteId` es el userId (UUID) de CORE/Backoffice; el backend no permite quitar docentes ni cambiar el rol. Los alumnos siguen siendo sólo lectura. |
 | Asignaciones | `/api/v1/planificacion/asignaciones` |
 | Agenda | `/api/v1/planificacion/aulas/{id}/agenda?desde=&hasta=` |
 | Períodos | `/api/v1/planificacion/periodos` |

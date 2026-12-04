@@ -9,6 +9,7 @@ import type {
   CrearCurso,
   Curso,
   CursoDetalle,
+  DocenteCurso,
 } from '../../types/api'
 
 interface EstadoCursos {
@@ -17,6 +18,14 @@ interface EstadoCursos {
   cargando: boolean
   cargandoDetalle: boolean
   error: string | null
+  // Pantalla "Docentes por curso": docentes del curso elegido y alta de asignaciones.
+  docentes: DocenteCurso[]
+  docentesCursoId: number | null
+  cargandoDocentes: boolean
+  errorDocentes: string | null
+  solicitudDocentes: string | null
+  asignandoDocente: boolean
+  errorAsignacionDocente: string | null
 }
 
 const estadoInicial: EstadoCursos = {
@@ -25,6 +34,13 @@ const estadoInicial: EstadoCursos = {
   cargando: false,
   cargandoDetalle: false,
   error: null,
+  docentes: [],
+  docentesCursoId: null,
+  cargandoDocentes: false,
+  errorDocentes: null,
+  solicitudDocentes: null,
+  asignandoDocente: false,
+  errorAsignacionDocente: null,
 }
 
 export const listarCursos = createAsyncThunk<Curso[], number | undefined, { rejectValue: string }>(
@@ -84,6 +100,17 @@ export const actualizarHorarioCurso = createAsyncThunk<
   }
 })
 
+export const listarDocentesCurso = createAsyncThunk<DocenteCurso[], number, { rejectValue: string }>(
+  'cursos/listarDocentes',
+  async (id, { rejectWithValue }) => {
+    try {
+      return await cursosService.listarDocentes(id)
+    } catch (error) {
+      return rejectWithValue(extraerMensajeError(error, 'No se pudieron obtener los docentes del curso'))
+    }
+  },
+)
+
 export const asignarDocenteCurso = createAsyncThunk<
   void,
   { id: number; datos: AsignarDocenteCurso },
@@ -92,7 +119,7 @@ export const asignarDocenteCurso = createAsyncThunk<
   try {
     await cursosService.asignarDocente(id, datos)
   } catch (error) {
-    return rejectWithValue(extraerMensajeError(error))
+    return rejectWithValue(extraerMensajeError(error, 'No se pudo asignar el docente al curso'))
   }
 })
 
@@ -127,6 +154,14 @@ const cursosSlice = createSlice({
     limpiarCursoSeleccionado(state) {
       state.seleccionado = null
       state.error = null
+    },
+    limpiarDocentesCurso(state) {
+      state.docentes = []
+      state.docentesCursoId = null
+      state.cargandoDocentes = false
+      state.errorDocentes = null
+      state.solicitudDocentes = null
+      state.errorAsignacionDocente = null
     },
   },
   extraReducers: (builder) => {
@@ -164,12 +199,43 @@ const cursosSlice = createSlice({
       .addCase(crearCurso.rejected, (state, action) => {
         state.error = action.payload ?? 'No se pudo crear el curso'
       })
+      // Sólo se aplica la respuesta del último pedido: si se cambia de curso rápido, una respuesta
+      // vieja no pisa los docentes del curso que está elegido ahora.
+      .addCase(listarDocentesCurso.pending, (state, action) => {
+        if (state.docentesCursoId !== action.meta.arg) state.docentes = []
+        state.docentesCursoId = action.meta.arg
+        state.cargandoDocentes = true
+        state.errorDocentes = null
+        state.solicitudDocentes = action.meta.requestId
+      })
+      .addCase(listarDocentesCurso.fulfilled, (state, action) => {
+        if (state.solicitudDocentes !== action.meta.requestId) return
+        state.cargandoDocentes = false
+        state.docentes = action.payload
+        state.solicitudDocentes = null
+      })
+      .addCase(listarDocentesCurso.rejected, (state, action) => {
+        if (state.solicitudDocentes !== action.meta.requestId) return
+        state.cargandoDocentes = false
+        state.errorDocentes = action.payload ?? 'No se pudieron obtener los docentes del curso'
+        state.solicitudDocentes = null
+      })
+      .addCase(asignarDocenteCurso.pending, (state) => {
+        state.asignandoDocente = true
+        state.errorAsignacionDocente = null
+      })
+      .addCase(asignarDocenteCurso.fulfilled, (state) => {
+        state.asignandoDocente = false
+      })
+      .addCase(asignarDocenteCurso.rejected, (state, action) => {
+        state.asignandoDocente = false
+        state.errorAsignacionDocente = action.payload ?? 'No se pudo asignar el docente al curso'
+      })
       .addMatcher(
         (action) =>
           [
             actualizarEstadoCurso.pending.type,
             actualizarHorarioCurso.pending.type,
-            asignarDocenteCurso.pending.type,
             inscribirAlumnoCurso.pending.type,
             actualizarInscripcionCurso.pending.type,
           ].includes(action.type),
@@ -182,7 +248,6 @@ const cursosSlice = createSlice({
           [
             actualizarEstadoCurso.rejected.type,
             actualizarHorarioCurso.rejected.type,
-            asignarDocenteCurso.rejected.type,
             inscribirAlumnoCurso.rejected.type,
             actualizarInscripcionCurso.rejected.type,
           ].includes(action.type),
@@ -193,5 +258,5 @@ const cursosSlice = createSlice({
   },
 })
 
-export const { limpiarCursoSeleccionado } = cursosSlice.actions
+export const { limpiarCursoSeleccionado, limpiarDocentesCurso } = cursosSlice.actions
 export default cursosSlice.reducer

@@ -30,7 +30,7 @@ const academicScreens: Screen[] = [
   "Asignaturas",
   "Correlatividades",
 ];
-const planningScreens: Screen[] = ["Sedes y aulas", "Cursos", "Asignaciones", "Agenda"];
+const planningScreens: Screen[] = ["Sedes y aulas", "Cursos", "Docentes por curso", "Asignaciones", "Agenda"];
 const cycleScreens: Screen[] = ["Períodos", "Turnos de examen"];
 
 // Cada pantalla despacha sus propios thunks y usa identificadores reales del backend.

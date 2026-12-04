@@ -12,6 +12,7 @@ const copy: Record<Screen, [string, string]> = {
   Correlatividades: ['Correlatividades', 'Definí qué asignaturas debe aprobar un estudiante antes de cursar otra.'],
   'Sedes y aulas': ['Sedes y aulas', 'Consultá las sedes y aulas que publica Backoffice, con su capacidad y estado.'],
   Cursos: ['Cursos', 'Administrá cursos, docentes, inscripciones, resultados y horarios.'],
+  'Docentes por curso': ['Docentes por curso', 'Asigná docentes a los cursos de cada período con su rol en la cátedra.'],
   Asignaciones: ['Asignaciones', 'Distribuí cursos, aulas y horarios evitando superposiciones.'],
   Agenda: ['Agenda', 'Consultá la ocupación de cada aula por fecha.'],
   Períodos: ['Períodos académicos', 'Definí las fechas que ordenan cada ciclo lectivo.'],

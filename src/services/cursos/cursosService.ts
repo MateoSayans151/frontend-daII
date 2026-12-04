@@ -7,6 +7,7 @@ import type {
   CrearCurso,
   Curso,
   CursoDetalle,
+  DocenteCurso,
 } from "../../types/api";
 
 const BASE = "/api/v1/planificacion/cursos";
@@ -38,6 +39,8 @@ export const cursosService = {
     authAxios.put(`${BASE}/${id}/estado`, { estado }).then(() => undefined),
   actualizarHorario: (id: number, datos: ActualizarHorarioCurso) =>
     authAxios.put(`${BASE}/${id}/horario`, datos).then(() => undefined),
+  listarDocentes: (id: number) =>
+    authAxios.get<DocenteCurso[]>(`${BASE}/${id}/docentes`).then((r) => r.data),
   asignarDocente: (id: number, datos: AsignarDocenteCurso) =>
     authAxios.post(`${BASE}/${id}/docentes`, datos).then(() => undefined),
   guardarInscripcion: (id: number, datos: CrearInscripcionCurso) =>

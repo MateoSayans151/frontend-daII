@@ -8,6 +8,7 @@ import { listarSedes, sincronizarSedes } from '../../services/sedes/sedesSlice'
 import { listarAulas } from '../../services/aulas/aulasSlice'
 import { AgendaPanel, AsignacionesPanel } from './PlanningAssignments'
 import { CursosPanel } from './CursosPanel'
+import { DocentesCursoPanel } from './DocentesCursoPanel'
 import type { Screen } from '../../types/domain'
 import type { EstadoUbicacion, TipoUbicacion } from '../../types/api'
 import './RealPlanningView.css'
@@ -15,6 +16,7 @@ import './RealPlanningView.css'
 export function RealPlanningView({ screen, query, setQuery, onNotify }: { screen: Screen; query: string; setQuery: (v: string) => void; onNotify: (v: string) => void }) {
   if (screen === 'Agenda') return <AgendaPanel />
   if (screen === 'Cursos') return <CursosPanel query={query} setQuery={setQuery} onNotify={onNotify} />
+  if (screen === 'Docentes por curso') return <DocentesCursoPanel onNotify={onNotify} />
   if (screen === 'Asignaciones') return <AsignacionesPanel onNotify={onNotify} query={query} setQuery={setQuery} />
   return <SedesYAulasPanel query={query} setQuery={setQuery} onNotify={onNotify} />
 }
